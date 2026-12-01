@@ -1,4 +1,5 @@
 import ctypes
+from ctypes import wintypes
 import sys
 import threading
 import tkinter as tk
@@ -15,9 +16,9 @@ import tray_win32
 import zapret_core as core
 
 
-BG_MAIN = "#0f172a"
-BG_CARD = "#1e293b"
-BG_CARD_ALT = "#263348"
+BG_MAIN = "#12151e"
+BG_CARD = "#1b202e"
+BG_CARD_ALT = "#252c3f"
 FG_TEXT = "#f1f5f9"
 FG_MUTED = "#94a3b8"
 ACCENT = "#38bdf8"
@@ -25,7 +26,10 @@ ACCENT_HOVER = "#0ea5e9"
 GREEN = "#34d399"
 RED = "#f87171"
 AMBER = "#fbbf24"
-BORDER = "#334155"
+BORDER = "#2e374d"
+
+FLYOUT_W = 410
+FLYOUT_H = 520
 
 
 def ensure_admin_and_single_instance() -> bool:
@@ -46,33 +50,42 @@ def ensure_admin_and_single_instance() -> bool:
     return True
 
 
-def enable_dark_titlebar(win: tk.Tk) -> None:
+def style_flyout_window(win: tk.Tk) -> None:
+    """Make window a borderless, rounded, non-taskbar tray flyout."""
     try:
         win.update_idletasks()
-        hwnd = ctypes.windll.user32.GetParent(win.winfo_id())
-        val = ctypes.c_int(1)
-        ctypes.windll.dwmapi.DwmSetWindowAttribute(hwnd, 20, ctypes.byref(val), ctypes.sizeof(val))
+        hwnd = win.winfo_id()
+        GWL_EXSTYLE = -20
+        WS_EX_TOOLWINDOW = 0x00000080
+        WS_EX_APPWINDOW = 0x00040000
+        style = ctypes.windll.user32.GetWindowLongW(hwnd, GWL_EXSTYLE)
+        style = (style | WS_EX_TOOLWINDOW) & ~WS_EX_APPWINDOW
+        ctypes.windll.user32.SetWindowLongW(hwnd, GWL_EXSTYLE, style)
+
+        # Windows 11 rounded corners (DWMWA_WINDOW_CORNER_PREFERENCE = 33, DWMWCP_ROUND = 2)
+        val = ctypes.c_int(2)
+        ctypes.windll.dwmapi.DwmSetWindowAttribute(hwnd, 33, ctypes.byref(val), ctypes.sizeof(val))
     except Exception:
         pass
+
+
+def get_work_area() -> tuple[int, int, int, int]:
+    rect = wintypes.RECT()
+    ctypes.windll.user32.SystemParametersInfoW(0x0030, 0, ctypes.byref(rect), 0)  # SPI_GETWORKAREA
+    return rect.left, rect.top, rect.right, rect.bottom
 
 
 class ZapretMenuApp:
     def __init__(self) -> None:
         self.root = tk.Tk()
         self.root.title("Zapret Menu")
-        self.root.geometry("640x575")
-        self.root.minsize(580, 500)
-        self.root.configure(bg=BG_MAIN)
+        self.root.overrideredirect(True)
+        self.root.attributes("-topmost", True)
+        self.root.configure(bg=BORDER)
 
         self.ico_path = APP_DIR / "zapret_menu.ico"
         if not self.ico_path.exists():
             icon_gen.create_zapret_ico(self.ico_path)
-        try:
-            self.root.iconbitmap(str(self.ico_path))
-        except Exception:
-            pass
-
-        enable_dark_titlebar(self.root)
 
         self.zapret_root: Optional[Path] = core.load_zapret_root()
         self.profiles: List[Path] = core.list_profiles(self.zapret_root)
@@ -80,14 +93,19 @@ class ZapretMenuApp:
         self.is_testing = False
         self.cancel_test = False
         self.is_busy = False
+        self.modal_open = False
         self.results: List[core.ProfileTestResult] = []
 
         self._setup_styles()
         self._build_ui()
+        self._position_flyout()
+        style_flyout_window(self.root)
+
         self._refresh_folder_ui()
         self._refresh_status()
 
-        self.root.protocol("WM_DELETE_WINDOW", self.hide_to_tray)
+        self.root.bind("<FocusOut>", self._on_focus_out)
+        self.root.bind("<Escape>", lambda _e: self.hide_to_tray())
 
         self.tray = tray_win32.TrayIcon(
             icon_path=str(self.ico_path),
@@ -98,6 +116,29 @@ class ZapretMenuApp:
         self.tray.start()
         self._periodic_refresh()
         self._check_updates_async()
+
+    def _position_flyout(self) -> None:
+        _l, _t, right, bottom = get_work_area()
+        x = right - FLYOUT_W - 12
+        y = bottom - FLYOUT_H - 12
+        self.root.geometry(f"{FLYOUT_W}x{FLYOUT_H}+{x}+{y}")
+
+    def _on_focus_out(self, event) -> None:
+        if event.widget is not self.root:
+            return
+        if self.modal_open or self.is_testing:
+            return
+        # Check if focus moved to a child widget (e.g. Combobox dropdown)
+        self.root.after(80, self._check_hide_if_unfocused)
+
+    def _check_hide_if_unfocused(self) -> None:
+        if self.modal_open or self.is_testing:
+            return
+        try:
+            if self.root.focus_get() is None:
+                self.hide_to_tray()
+        except Exception:
+            pass
 
     def _setup_styles(self) -> None:
         style = ttk.Style(self.root)
@@ -132,76 +173,48 @@ class ZapretMenuApp:
             fieldbackground=BG_CARD,
             foreground=FG_TEXT,
             bordercolor=BORDER,
-            rowheight=26,
-            font=("Segoe UI", 9),
+            rowheight=24,
+            font=("Segoe UI", 8),
         )
         style.configure(
             "Dark.Treeview.Heading",
             background=BG_CARD_ALT,
             foreground=FG_MUTED,
             bordercolor=BORDER,
-            font=("Segoe UI", 9, "bold"),
+            font=("Segoe UI", 8, "bold"),
             relief="flat",
         )
         style.map("Dark.Treeview", background=[("selected", "#1d4ed8")], foreground=[("selected", "#ffffff")])
 
     def _build_ui(self) -> None:
-        # Top status card
-        card = tk.Frame(self.root, bg=BG_CARD, highlightbackground=BORDER, highlightthickness=1)
-        card.pack(fill="x", padx=14, pady=(14, 10))
+        # Outer 1px border frame
+        container = tk.Frame(self.root, bg=BG_MAIN)
+        container.pack(fill="both", expand=True, padx=1, pady=1)
 
-        top_row = tk.Frame(card, bg=BG_CARD)
-        top_row.pack(fill="x", padx=14, pady=(12, 6))
+        # Compact Header Bar
+        header = tk.Frame(container, bg=BG_MAIN)
+        header.pack(fill="x", padx=12, pady=(10, 6))
 
-        self.status_dot = tk.Label(top_row, text="●", font=("Segoe UI", 14), bg=BG_CARD, fg=AMBER)
-        self.status_dot.pack(side="left")
-
-        self.status_label = tk.Label(
-            top_row, text="Проверка...", font=("Segoe UI", 12, "bold"), bg=BG_CARD, fg=FG_TEXT
+        tk.Label(header, text="Zapret Menu", font=("Segoe UI", 11, "bold"), bg=BG_MAIN, fg=FG_TEXT).pack(
+            side="left"
         )
-        self.status_label.pack(side="left", padx=(8, 0))
 
-        self.toggle_btn = tk.Button(
-            top_row,
-            text="Запустить",
+        tk.Button(
+            header,
+            text="✕",
             font=("Segoe UI", 9, "bold"),
-            bg=BG_CARD_ALT,
-            fg=FG_TEXT,
-            activebackground=BORDER,
+            bg=BG_MAIN,
+            fg=FG_MUTED,
+            activebackground=BG_CARD_ALT,
             activeforeground=FG_TEXT,
             relief="flat",
-            padx=14,
-            pady=5,
+            padx=6,
             cursor="hand2",
-            command=self.on_toggle_service,
-        )
-        self.toggle_btn.pack(side="right")
-
-        sub_row = tk.Frame(card, bg=BG_CARD)
-        sub_row.pack(fill="x", padx=14, pady=(0, 6))
-
-        tk.Label(sub_row, text="Активный профиль:", font=("Segoe UI", 9), bg=BG_CARD, fg=FG_MUTED).pack(
-            side="left"
-        )
-        self.active_profile_lbl = tk.Label(
-            sub_row, text="—", font=("Segoe UI", 9, "bold"), bg=BG_CARD, fg=ACCENT
-        )
-        self.active_profile_lbl.pack(side="left", padx=(6, 0))
-
-        # Folder selector row
-        folder_row = tk.Frame(card, bg=BG_CARD)
-        folder_row.pack(fill="x", padx=14, pady=(0, 12))
-
-        tk.Label(folder_row, text="Папка Zapret:", font=("Segoe UI", 9), bg=BG_CARD, fg=FG_MUTED).pack(
-            side="left"
-        )
-        self.folder_lbl = tk.Label(
-            folder_row, text="не выбрана", font=("Segoe UI", 9), bg=BG_CARD, fg=FG_TEXT
-        )
-        self.folder_lbl.pack(side="left", padx=(6, 8))
+            command=self.hide_to_tray,
+        ).pack(side="right")
 
         self.refresh_btn = tk.Button(
-            folder_row,
+            header,
             text="↻",
             font=("Segoe UI", 9, "bold"),
             bg=BG_CARD_ALT,
@@ -209,38 +222,82 @@ class ZapretMenuApp:
             activebackground=BORDER,
             activeforeground=FG_TEXT,
             relief="flat",
-            padx=8,
-            pady=2,
+            padx=7,
+            pady=1,
             cursor="hand2",
             command=self.on_refresh_profiles,
         )
-        self.refresh_btn.pack(side="right", padx=(6, 0))
+        self.refresh_btn.pack(side="right", padx=(4, 4))
 
         self.pick_folder_btn = tk.Button(
-            folder_row,
-            text="Выбрать папку...",
+            header,
+            text="📁 Папка",
             font=("Segoe UI", 8, "bold"),
             bg=BG_CARD_ALT,
             fg=ACCENT,
             activebackground=BORDER,
             activeforeground=ACCENT,
             relief="flat",
-            padx=10,
-            pady=3,
+            padx=8,
+            pady=2,
             cursor="hand2",
             command=self.on_pick_folder,
         )
         self.pick_folder_btn.pack(side="right")
 
-        # Unobtrusive update banner (hidden until a newer version is found)
+        # Status Card
+        card = tk.Frame(container, bg=BG_CARD, highlightbackground=BORDER, highlightthickness=1)
+        card.pack(fill="x", padx=12, pady=(0, 8))
+
+        top_row = tk.Frame(card, bg=BG_CARD)
+        top_row.pack(fill="x", padx=12, pady=(10, 4))
+
+        self.status_dot = tk.Label(top_row, text="●", font=("Segoe UI", 12), bg=BG_CARD, fg=AMBER)
+        self.status_dot.pack(side="left")
+
+        self.status_label = tk.Label(
+            top_row, text="Проверка...", font=("Segoe UI", 10, "bold"), bg=BG_CARD, fg=FG_TEXT
+        )
+        self.status_label.pack(side="left", padx=(6, 0))
+
+        self.toggle_btn = tk.Button(
+            top_row,
+            text="Запустить",
+            font=("Segoe UI", 8, "bold"),
+            bg=BG_CARD_ALT,
+            fg=FG_TEXT,
+            activebackground=BORDER,
+            activeforeground=FG_TEXT,
+            relief="flat",
+            padx=12,
+            pady=4,
+            cursor="hand2",
+            command=self.on_toggle_service,
+        )
+        self.toggle_btn.pack(side="right")
+
+        sub_row = tk.Frame(card, bg=BG_CARD)
+        sub_row.pack(fill="x", padx=12, pady=(0, 8))
+
+        self.active_profile_lbl = tk.Label(
+            sub_row, text="Профиль: —", font=("Segoe UI", 8, "bold"), bg=BG_CARD, fg=ACCENT
+        )
+        self.active_profile_lbl.pack(side="left")
+
+        self.folder_lbl = tk.Label(
+            sub_row, text="", font=("Segoe UI", 8), bg=BG_CARD, fg=FG_MUTED
+        )
+        self.folder_lbl.pack(side="right")
+
+        # Unobtrusive update banner (hidden until needed)
         self.update_url = ""
         self.update_banner = tk.Frame(
-            self.root, bg="#172554", highlightbackground="#1d4ed8", highlightthickness=1
+            container, bg="#172554", highlightbackground="#1d4ed8", highlightthickness=1
         )
         self.update_lbl = tk.Label(
-            self.update_banner, text="", font=("Segoe UI", 9), bg="#172554", fg="#bfdbfe"
+            self.update_banner, text="", font=("Segoe UI", 8), bg="#172554", fg="#bfdbfe"
         )
-        self.update_lbl.pack(side="left", padx=(10, 6), pady=6)
+        self.update_lbl.pack(side="left", padx=(8, 4), pady=5)
         tk.Button(
             self.update_banner,
             text="✕",
@@ -250,10 +307,10 @@ class ZapretMenuApp:
             activebackground="#1e3a8a",
             activeforeground="#ffffff",
             relief="flat",
-            padx=6,
+            padx=4,
             cursor="hand2",
             command=self._hide_update_banner,
-        ).pack(side="right", padx=(0, 6), pady=4)
+        ).pack(side="right", padx=(0, 4), pady=3)
         tk.Button(
             self.update_banner,
             text="Скачать",
@@ -263,31 +320,31 @@ class ZapretMenuApp:
             activebackground="#1d4ed8",
             activeforeground="#ffffff",
             relief="flat",
-            padx=10,
-            pady=3,
+            padx=8,
+            pady=2,
             cursor="hand2",
             command=lambda: webbrowser.open(self.update_url) if self.update_url else None,
-        ).pack(side="right", padx=(0, 4), pady=4)
+        ).pack(side="right", padx=(0, 2), pady=3)
 
         # Primary Auto-Test button
         self.test_btn = tk.Button(
-            self.root,
+            container,
             text="⚡  Тест всех профилей и выбрать лучший",
-            font=("Segoe UI", 11, "bold"),
+            font=("Segoe UI", 10, "bold"),
             bg=ACCENT,
             fg="#0b1120",
             activebackground=ACCENT_HOVER,
             activeforeground="#0b1120",
             relief="flat",
-            pady=10,
+            pady=8,
             cursor="hand2",
             command=self.on_auto_test,
         )
-        self.test_btn.pack(fill="x", padx=14, pady=(0, 8))
+        self.test_btn.pack(fill="x", padx=12, pady=(0, 6))
 
         # Progress bar & info
-        prog_frame = tk.Frame(self.root, bg=BG_MAIN)
-        prog_frame.pack(fill="x", padx=14, pady=(0, 8))
+        prog_frame = tk.Frame(container, bg=BG_MAIN)
+        prog_frame.pack(fill="x", padx=12, pady=(0, 6))
 
         self.progress = ttk.Progressbar(
             prog_frame, style="Dark.Horizontal.TProgressbar", mode="determinate", maximum=100
@@ -296,17 +353,17 @@ class ZapretMenuApp:
 
         self.progress_lbl = tk.Label(
             prog_frame,
-            text="Нажми кнопку выше — программа проверит все конфиги из выбранной папки и включит лучший.",
-            font=("Segoe UI", 9),
+            text="Нажми для автоподбора лучшего профиля.",
+            font=("Segoe UI", 8),
             bg=BG_MAIN,
             fg=FG_MUTED,
             anchor="w",
         )
-        self.progress_lbl.pack(fill="x", pady=(4, 0))
+        self.progress_lbl.pack(fill="x", pady=(3, 0))
 
         # Results table
-        table_frame = tk.Frame(self.root, bg=BG_CARD, highlightbackground=BORDER, highlightthickness=1)
-        table_frame.pack(fill="both", expand=True, padx=14, pady=(0, 10))
+        table_frame = tk.Frame(container, bg=BG_CARD, highlightbackground=BORDER, highlightthickness=1)
+        table_frame.pack(fill="both", expand=True, padx=12, pady=(0, 8))
 
         cols = ("profile", "score", "discord", "youtube", "ping")
         self.tree = ttk.Treeview(
@@ -314,15 +371,15 @@ class ZapretMenuApp:
         )
         self.tree.heading("profile", text="Профиль")
         self.tree.heading("score", text="Итог")
-        self.tree.heading("discord", text="Discord")
-        self.tree.heading("youtube", text="YouTube")
+        self.tree.heading("discord", text="DC")
+        self.tree.heading("youtube", text="YT")
         self.tree.heading("ping", text="Пинг")
 
-        self.tree.column("profile", width=230, anchor="w")
-        self.tree.column("score", width=75, anchor="center")
-        self.tree.column("discord", width=85, anchor="center")
-        self.tree.column("youtube", width=85, anchor="center")
-        self.tree.column("ping", width=80, anchor="center")
+        self.tree.column("profile", width=165, anchor="w")
+        self.tree.column("score", width=48, anchor="center")
+        self.tree.column("discord", width=48, anchor="center")
+        self.tree.column("youtube", width=48, anchor="center")
+        self.tree.column("ping", width=55, anchor="center")
 
         vsb = ttk.Scrollbar(table_frame, orient="vertical", command=self.tree.yview)
         self.tree.configure(yscrollcommand=vsb.set)
@@ -330,14 +387,12 @@ class ZapretMenuApp:
         vsb.pack(side="right", fill="y")
         self.tree.bind("<Double-1>", self.on_tree_double_click)
 
-        # Manual profile selector & bottom actions
-        bottom = tk.Frame(self.root, bg=BG_CARD, highlightbackground=BORDER, highlightthickness=1)
-        bottom.pack(fill="x", padx=14, pady=(0, 14))
+        # Bottom bar
+        bottom = tk.Frame(container, bg=BG_CARD, highlightbackground=BORDER, highlightthickness=1)
+        bottom.pack(fill="x", padx=12, pady=(0, 10))
 
         inner_b = tk.Frame(bottom, bg=BG_CARD)
-        inner_b.pack(fill="x", padx=12, pady=10)
-
-        tk.Label(inner_b, text="Профиль:", font=("Segoe UI", 9), bg=BG_CARD, fg=FG_MUTED).pack(side="left")
+        inner_b.pack(fill="x", padx=8, pady=7)
 
         self.profile_var = tk.StringVar()
         self.profile_combo = ttk.Combobox(
@@ -346,41 +401,40 @@ class ZapretMenuApp:
             values=self.profile_names,
             state="readonly",
             style="Dark.TCombobox",
-            width=27,
+            width=22,
         )
-        self.profile_combo.pack(side="left", padx=(8, 8))
+        self.profile_combo.pack(side="left", padx=(2, 6))
 
         self.apply_btn = tk.Button(
             inner_b,
             text="Применить",
-            font=("Segoe UI", 9, "bold"),
+            font=("Segoe UI", 8, "bold"),
             bg=BG_CARD_ALT,
             fg=FG_TEXT,
             activebackground=BORDER,
             activeforeground=FG_TEXT,
             relief="flat",
-            padx=12,
-            pady=4,
+            padx=10,
+            pady=3,
             cursor="hand2",
             command=self.on_apply_selected,
         )
         self.apply_btn.pack(side="left")
 
-        self.tray_btn = tk.Button(
+        tk.Button(
             inner_b,
-            text="В трей",
-            font=("Segoe UI", 9),
+            text="Выход",
+            font=("Segoe UI", 8),
             bg=BG_CARD_ALT,
             fg=FG_MUTED,
             activebackground=BORDER,
-            activeforeground=FG_TEXT,
+            activeforeground=RED,
             relief="flat",
-            padx=10,
-            pady=4,
+            padx=8,
+            pady=3,
             cursor="hand2",
-            command=self.hide_to_tray,
-        )
-        self.tray_btn.pack(side="right")
+            command=self.quit_app,
+        ).pack(side="right")
 
     def _refresh_folder_ui(self) -> None:
         self.profiles = core.list_profiles(self.zapret_root)
@@ -388,9 +442,8 @@ class ZapretMenuApp:
         self.profile_combo.configure(values=self.profile_names)
 
         if self.zapret_root and core.is_valid_zapret_dir(self.zapret_root):
-            self.folder_lbl.configure(
-                text=f"{self.zapret_root.name} ({len(self.profiles)} конфигов)", fg=FG_TEXT
-            )
+            ver = core.get_local_version(self.zapret_root) or self.zapret_root.name
+            self.folder_lbl.configure(text=f"v{ver} ({len(self.profiles)})", fg=FG_MUTED)
             current = self.profile_var.get()
             if current not in self.profile_names:
                 active = core.get_active_service_profile()
@@ -401,22 +454,36 @@ class ZapretMenuApp:
                 else:
                     self.profile_var.set("")
         else:
-            self.folder_lbl.configure(text="не выбрана (укажи папку с bin\\winws.exe)", fg=RED)
+            self.folder_lbl.configure(text="папка не выбрана", fg=RED)
             self.profile_var.set("")
 
     def on_pick_folder(self) -> None:
         if self.is_testing or self.is_busy:
             return
-        initial = str(self.zapret_root.parent if self.zapret_root else Path.home() / "OneDrive" / "Desktop")
-        chosen = filedialog.askdirectory(title="Выбери папку Zapret (где лежат .bat и папка bin)", initialdir=initial)
+        self.modal_open = True
+        try:
+            initial = str(self.zapret_root.parent if self.zapret_root else Path.home() / "OneDrive" / "Desktop")
+            chosen = filedialog.askdirectory(
+                parent=self.root,
+                title="Выбери папку Zapret (где лежат .bat и папка bin)",
+                initialdir=initial,
+            )
+        finally:
+            self.modal_open = False
+            self.show_window()
         if not chosen:
             return
         path = Path(chosen)
         if not core.is_valid_zapret_dir(path):
-            messagebox.showerror(
-                "Неверная папка",
-                f"В папке\n{path}\nне найден файл bin\\winws.exe.\nВыбери корневую папку zapret.",
-            )
+            self.modal_open = True
+            try:
+                messagebox.showerror(
+                    "Неверная папка",
+                    f"В папке\n{path}\nне найден файл bin\\winws.exe.\nВыбери корневую папку zapret.",
+                    parent=self.root,
+                )
+            finally:
+                self.modal_open = False
             return
         self.zapret_root = path
         core.save_zapret_root(path)
@@ -424,9 +491,15 @@ class ZapretMenuApp:
         for row in self.tree.get_children():
             self.tree.delete(row)
         self._refresh_folder_ui()
-        self.progress_lbl.configure(text=f"Выбрана папка {path.name} — найдено конфигов: {len(self.profiles)}.")
+        self.progress_lbl.configure(text=f"Папка {path.name}: найдено {len(self.profiles)} конфигов.")
         self._hide_update_banner()
         self._check_updates_async()
+
+    def on_refresh_profiles(self) -> None:
+        if self.is_testing or self.is_busy:
+            return
+        self._refresh_folder_ui()
+        self.progress_lbl.configure(text=f"Обновлено: {len(self.profiles)} конфигов.")
 
     def _hide_update_banner(self) -> None:
         self.update_banner.pack_forget()
@@ -446,16 +519,8 @@ class ZapretMenuApp:
 
     def _show_update_banner(self, local_v: str, remote_v: str, url: str) -> None:
         self.update_url = url
-        self.update_lbl.configure(
-            text=f"✨ Вышла новая версия zapret {remote_v} (у тебя {local_v})"
-        )
-        self.update_banner.pack(fill="x", padx=14, pady=(0, 8), before=self.test_btn)
-
-    def on_refresh_profiles(self) -> None:
-        if self.is_testing or self.is_busy:
-            return
-        self._refresh_folder_ui()
-        self.progress_lbl.configure(text=f"Список конфигов обновлён: {len(self.profiles)} шт.")
+        self.update_lbl.configure(text=f"✨ Новая версия {remote_v} (сейчас {local_v})")
+        self.update_banner.pack(fill="x", padx=12, pady=(0, 8), before=self.test_btn)
 
     def _refresh_status(self) -> None:
         if self.is_testing:
@@ -471,7 +536,7 @@ class ZapretMenuApp:
             self.status_label.configure(text="Остановлен")
             self.toggle_btn.configure(text="▶ Запустить", fg=GREEN)
 
-        self.active_profile_lbl.configure(text=active)
+        self.active_profile_lbl.configure(text=f"Профиль: {active}")
         if active in self.profile_names and not self.profile_var.get():
             self.profile_var.set(active)
 
@@ -496,7 +561,7 @@ class ZapretMenuApp:
             return
         running = core.is_winws_running()
         if not running and (not self.zapret_root or not self.profiles):
-            messagebox.showwarning("Zapret Menu", "Сначала выбери папку Zapret с конфигами (.bat).")
+            self.progress_lbl.configure(text="Сначала выбери папку Zapret.")
             return
 
         self.is_busy = True
@@ -512,7 +577,7 @@ class ZapretMenuApp:
                     match = next((p for p in self.profiles if p.stem == name), self.profiles[0])
                     ok, msg = core.start_service_with_profile(match, self.zapret_root)
                     if not ok:
-                        self.root.after(0, lambda m=msg: messagebox.showerror("Zapret Menu", m))
+                        self.root.after(0, lambda m=msg: self._show_error(m))
                 self.root.after(0, lambda m=msg: self.progress_lbl.configure(text=m))
             finally:
                 self.is_busy = False
@@ -520,6 +585,13 @@ class ZapretMenuApp:
                 self.root.after(0, self._refresh_status)
 
         threading.Thread(target=worker, daemon=True).start()
+
+    def _show_error(self, msg: str) -> None:
+        self.modal_open = True
+        try:
+            messagebox.showerror("Zapret Menu", msg, parent=self.root)
+        finally:
+            self.modal_open = False
 
     def on_apply_selected(self) -> None:
         name = self.profile_var.get()
@@ -546,14 +618,14 @@ class ZapretMenuApp:
             return
         self.is_busy = True
         self._set_controls_enabled(False)
-        self.progress_lbl.configure(text=f"Запускаю профиль {bat_path.stem}...")
+        self.progress_lbl.configure(text=f"Запускаю {bat_path.stem}...")
 
         def worker():
             try:
                 ok, msg = core.start_service_with_profile(bat_path, self.zapret_root)
                 self.root.after(0, lambda m=msg: self.progress_lbl.configure(text=m))
                 if not ok:
-                    self.root.after(0, lambda m=msg: messagebox.showerror("Zapret Menu", m))
+                    self.root.after(0, lambda m=msg: self._show_error(m))
             finally:
                 self.is_busy = False
                 self.root.after(0, lambda: self._set_controls_enabled(True))
@@ -569,10 +641,9 @@ class ZapretMenuApp:
         if self.is_busy:
             return
 
-        # Rescan folder right before testing in case user dropped new .bat files
         self._refresh_folder_ui()
         if not self.zapret_root or not self.profiles:
-            messagebox.showwarning("Zapret Menu", "В выбранной папке не найдены .bat конфиги или bin\\winws.exe.")
+            self.progress_lbl.configure(text="В выбранной папке не найдены .bat конфиги.")
             return
 
         self.is_testing = True
@@ -619,7 +690,7 @@ class ZapretMenuApp:
                     self.root.after(
                         0,
                         lambda b=best: self.progress_lbl.configure(
-                            text=f"Лучший профиль: {b.profile.stem} ({b.success_pct}%). Применяю..."
+                            text=f"Лучший: {b.profile.stem} ({b.success_pct}%). Запускаю..."
                         ),
                     )
                     ok, msg = core.start_service_with_profile(best.profile, zapret_root)
@@ -628,11 +699,11 @@ class ZapretMenuApp:
                         self.root.after(
                             0,
                             lambda b=best: self.progress_lbl.configure(
-                                text=f"Готово! Выбран и запущен лучший профиль: {b.profile.stem} ({b.success_pct}%, {int(b.avg_ms)} мс)"
+                                text=f"Готово! {b.profile.stem} ({b.success_pct}%, {int(b.avg_ms)} мс)"
                             ),
                         )
                     else:
-                        self.root.after(0, lambda m=msg: messagebox.showerror("Zapret Menu", m))
+                        self.root.after(0, lambda m=msg: self._show_error(m))
             finally:
                 self.is_testing = False
                 self.root.after(0, self._restore_test_btn)
@@ -674,6 +745,7 @@ class ZapretMenuApp:
         self.root.withdraw()
 
     def show_window(self) -> None:
+        self._position_flyout()
         self.root.deiconify()
         self.root.lift()
         self.root.focus_force()

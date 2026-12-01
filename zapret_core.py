@@ -242,7 +242,7 @@ def _run_silent(cmd: List[str], timeout: int = 15) -> subprocess.CompletedProces
         cmd,
         capture_output=True,
         text=True,
-        encoding="utf-8",
+        encoding="oem",
         errors="ignore",
         timeout=timeout,
         startupinfo=startupinfo,
@@ -306,10 +306,10 @@ def start_service_with_profile(bat_path: Path, zapret_root: Path) -> Tuple[bool,
     quoted_args = []
     for a in args:
         if any(c in a for c in (" ", "\t", ";")) or ("=" in a and any(c in a for c in ("\\", "/"))):
-            quoted_args.append(f'\\"{a}\\"')
+            quoted_args.append(f'"{a}"')
         else:
             quoted_args.append(a)
-    bin_path_value = f'\\"{winws_exe}\\" ' + " ".join(quoted_args)
+    bin_path_value = f'"{winws_exe}" ' + " ".join(quoted_args)
 
     stop_all_zapret()
     if service_exists():
