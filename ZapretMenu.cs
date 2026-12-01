@@ -363,6 +363,32 @@ namespace ZapretMenu
             return code == 0;
         }
 
+        public static bool IsAutostartEnabled()
+        {
+            int code;
+            RunSilent("schtasks.exe", "/query /tn \"ZapretMenu\"", 5000, out code);
+            return code == 0;
+        }
+
+        public static bool SetAutostart(bool enable, string exePath)
+        {
+            int code;
+            if (enable)
+            {
+                string args = string.Format(
+                    "/create /tn \"ZapretMenu\" /tr \"\\\"{0}\\\" --tray\" /sc onlogon /rl highest /f",
+                    exePath
+                );
+                RunSilent("schtasks.exe", args, 8000, out code);
+                return code == 0;
+            }
+            else
+            {
+                RunSilent("schtasks.exe", "/delete /tn \"ZapretMenu\" /f", 8000, out code);
+                return code == 0;
+            }
+        }
+
         public static void StopAllZapret()
         {
             int code;
@@ -607,6 +633,7 @@ namespace ZapretMenu
         private Grid _progressTrack;
         private TextBlock _captionLabel;
         private StackPanel _listPanel;
+        private Button _autostartBtn;
 
         private static SolidColorBrush BrushFromHex(string hex)
         {
@@ -639,6 +666,7 @@ namespace ZapretMenu
 
             RefreshProfiles();
             RefreshStatus();
+            RefreshAutostartUi();
             CheckUpdatesAsync();
 
             _timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(3) };
@@ -893,7 +921,10 @@ namespace ZapretMenu
             // 5. Footer
             Grid footer = new Grid { Margin = new Thickness(0, 8, 0, 0) };
             DockPanel.SetDock(footer, Dock.Bottom);
-            footer.Children.Add(new TextBlock { Text = "Клик по строке — применить", Foreground = BrushFromHex("#52525E"), FontFamily = new FontFamily("Segoe UI"), FontSize = 10.5, VerticalAlignment = VerticalAlignment.Center });
+            _autostartBtn = MakeFlatButton("Автозапуск: —", "#111116", "#20202A", "#71717A", 10.5, FontWeights.Normal, new Thickness(6, 3, 6, 3), 6);
+            _autostartBtn.HorizontalAlignment = HorizontalAlignment.Left;
+            _autostartBtn.Click += (s, e) => OnToggleAutostart();
+            footer.Children.Add(_autostartBtn);
             Button exitBtn = MakeFlatButton("Выход", "#111116", "#20202A", "#71717A", 11, FontWeights.Normal, new Thickness(8, 3, 8, 3), 6);
             exitBtn.HorizontalAlignment = HorizontalAlignment.Right;
             exitBtn.Click += (s, e) => ExitApp();
@@ -1051,6 +1082,24 @@ namespace ZapretMenu
 
             _activeProfileLabel.Text = active;
             _tray.Text = string.Format("Zapret: {0} ({1})", running ? "Вкл" : "Выкл", active).Substring(0, Math.Min(63, string.Format("Zapret: {0} ({1})", running ? "Вкл" : "Выкл", active).Length));
+        }
+
+        private void RefreshAutostartUi()
+        {
+            bool on = ZapretCore.IsAutostartEnabled();
+            _autostartBtn.Content = on ? "Автозапуск: Вкл" : "Автозапуск: Выкл";
+            _autostartBtn.Foreground = BrushFromHex(on ? "#22C55E" : "#71717A");
+        }
+
+        private void OnToggleAutostart()
+        {
+            bool target = !ZapretCore.IsAutostartEnabled();
+            string exe = Assembly.GetExecutingAssembly().Location;
+            if (ZapretCore.SetAutostart(target, exe))
+            {
+                RefreshAutostartUi();
+                _captionLabel.Text = target ? "Автозапуск с правами админа включён." : "Автозапуск отключён.";
+            }
         }
 
         private void OnPickFolder()
@@ -1255,8 +1304,9 @@ namespace ZapretMenu
         }
 
         [STAThread]
-        public static void Main()
+        public static void Main(string[] args)
         {
+            bool startInTray = args != null && args.Any(a => string.Equals(a, "--tray", StringComparison.OrdinalIgnoreCase));
             if (!ZapretCore.IsAdmin())
             {
                 try
@@ -1264,6 +1314,7 @@ namespace ZapretMenu
                     Process.Start(new ProcessStartInfo
                     {
                         FileName = Assembly.GetExecutingAssembly().Location,
+                        Arguments = startInTray ? "--tray" : "",
                         Verb = "runas",
                         UseShellExecute = true
                     });
@@ -1279,7 +1330,14 @@ namespace ZapretMenu
                 Application app = new Application();
                 FlyoutWindow win = new FlyoutWindow();
                 win.PositionNearTray();
-                app.Run(win);
+                if (startInTray)
+                {
+                    app.Run();
+                }
+                else
+                {
+                    app.Run(win);
+                }
             }
         }
     }
