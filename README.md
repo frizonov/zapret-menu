@@ -1,4 +1,8 @@
-# Zapret Menu
+﻿# Zapret Menu
+
+<p align="center">
+  <img src="assets/preview.png" alt="Zapret Menu" width="380" />
+</p>
 
 Минималистичный тёмный трей-флайаут для [zapret-discord-youtube](https://github.com/Flowseal/zapret-discord-youtube) — без консольных окон, без Python и без сторонних зависимостей, с автоподбором лучшего профиля в один клик.
 
@@ -23,3 +27,4 @@ build.bat
 ```
 
 На выходе получится один файл `ZapretMenu.exe` (~49 КБ).
+
