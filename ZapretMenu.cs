@@ -1020,7 +1020,7 @@ namespace ZapretMenu
             }).ToList();
 
             string ver = ZapretCore.GetLocalVersion(_zapretRoot);
-            _folderBtn.Content = !string.IsNullOrEmpty(ver) ? ("v" + ver) : "Папка";
+            _folderBtn.Content = !string.IsNullOrEmpty(ver) ? ("Папка: v" + ver) : "Выбрать папку";
             RenderList();
         }
 
