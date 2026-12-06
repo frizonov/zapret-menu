@@ -175,10 +175,21 @@ namespace ZapretMenu
             catch { return false; }
         }
 
+        public static string GetWinwsExe(string dir, out bool isV2)
+        {
+            isV2 = false;
+            if (string.IsNullOrWhiteSpace(dir) || !Directory.Exists(dir)) return null;
+            string v2 = Path.Combine(dir, "bin", "winws2.exe");
+            if (File.Exists(v2)) { isV2 = true; return v2; }
+            string v1 = Path.Combine(dir, "bin", "winws.exe");
+            if (File.Exists(v1)) return v1;
+            return null;
+        }
+
         public static bool IsValidZapretDir(string dir)
         {
-            if (string.IsNullOrWhiteSpace(dir) || !Directory.Exists(dir)) return false;
-            return File.Exists(Path.Combine(dir, "bin", "winws.exe"));
+            bool isV2;
+            return GetWinwsExe(dir, out isV2) != null;
         }
 
         public static string LoadZapretRoot()
@@ -342,7 +353,51 @@ namespace ZapretMenu
             return Tuple.Create("12", "12");
         }
 
-        public static List<string> ParseBatArgs(string batPath, string zapretRoot)
+        private static Tuple<string, string> LoadYoutubeWs(string zapretRoot)
+        {
+            string wf = Path.Combine(zapretRoot, "utils", "youtube_ws.enabled");
+            string mode = "ws-disorder";
+            if (File.Exists(wf))
+            {
+                try
+                {
+                    foreach (string raw in File.ReadAllLines(wf, Encoding.UTF8))
+                    {
+                        string line = raw.Trim();
+                        if (line.StartsWith("mode=", StringComparison.OrdinalIgnoreCase))
+                        {
+                            string v = line.Substring(5).Trim().ToLowerInvariant();
+                            if (v.Length > 0) mode = v;
+                        }
+                    }
+                }
+                catch { }
+            }
+
+            string actions = "";
+            string extra = "";
+            if (mode == "disabled") return Tuple.Create("", "");
+            if (mode == "ws-fake")
+            {
+                actions = "--lua-desync=fake:blob=gz:tcp_seq=-10000:tcp_ack=-66000:ip_id=zero:repeats=5 --lua-desync=multidisorder:pos=1,midsld:ip_id=zero";
+                extra = "--blob=gz:0x00000000";
+            }
+            else if (mode == "ws-disorder2")
+            {
+                actions = "--lua-desync=multidisorder:pos=1,sld+2,midsld+2,endhost-3:ip_id=zero";
+            }
+            else
+            {
+                actions = "--lua-desync=multidisorder:pos=1,midsld-1:ip_id=zero";
+            }
+
+            string options = "--wf-tcp-empty=1 --ipcache-hostname=1 --lua-init=@\"..\\lua\\wssize-compensate.lua\" --lua-init=@\"..\\lua\\wssize-retry.lua\"";
+            if (!string.IsNullOrEmpty(extra)) options += " " + extra;
+            string profile = "--name=GooglevideoWS --filter-tcp=443 --hostlist-domains=googlevideo.com --payload=all --in-range=-s1 --lua-desync=wssize_first_retry --lua-desync=wssize_compensate --in-range=x --lua-desync=wssize:wsize=1:scale=1 --payload=tls_client_hello " + actions + " --new";
+            return Tuple.Create(options, profile);
+        }
+
+        public static List<string> ParseBatArgs(string batPath, string zapretRoot, out bool isV2)
         {
             string[] rawLines = File.ReadAllLines(batPath, Encoding.UTF8);
             List<string> joined = new List<string>();
@@ -363,35 +418,52 @@ namespace ZapretMenu
             }
             if (sb.Length > 0) joined.Add(sb.ToString());
 
+            isV2 = false;
             string winwsLine = "";
             foreach (string l in joined)
             {
-                int idx = l.IndexOf("winws.exe", StringComparison.OrdinalIgnoreCase);
+                int idx = l.IndexOf("winws2.exe", StringComparison.OrdinalIgnoreCase);
+                string token = "winws2.exe";
                 if (idx >= 0)
                 {
-                    string after = l.Substring(idx + "winws.exe".Length).TrimStart();
+                    isV2 = true;
+                }
+                else
+                {
+                    idx = l.IndexOf("winws.exe", StringComparison.OrdinalIgnoreCase);
+                    token = "winws.exe";
+                }
+                if (idx >= 0)
+                {
+                    string after = l.Substring(idx + token.Length).TrimStart();
                     if (after.StartsWith("\"")) after = after.Substring(1).TrimStart();
                     winwsLine = after;
                     break;
                 }
             }
             if (string.IsNullOrEmpty(winwsLine))
-                throw new InvalidOperationException("winws.exe not found in " + Path.GetFileName(batPath));
+                throw new InvalidOperationException("winws.exe / winws2.exe not found in " + Path.GetFileName(batPath));
 
             Tuple<string, string> gf = LoadGameFilterPorts(zapretRoot);
-            string binDir = Path.Combine(zapretRoot, "bin") + Path.DirectorySeparatorChar;
-            string listsDir = Path.Combine(zapretRoot, "lists") + Path.DirectorySeparatorChar;
+            Tuple<string, string> yws = isV2 ? LoadYoutubeWs(zapretRoot) : Tuple.Create("", "");
+            string binDir = isV2 ? ".\\" : Path.Combine(zapretRoot, "bin") + Path.DirectorySeparatorChar;
+            string listsDir = isV2 ? "..\\lists\\" : Path.Combine(zapretRoot, "lists") + Path.DirectorySeparatorChar;
+            string luaDir = isV2 ? "..\\lua\\" : Path.Combine(zapretRoot, "lua") + Path.DirectorySeparatorChar;
 
             winwsLine = winwsLine
                 .Replace("%BIN%", binDir)
                 .Replace("%LISTS%", listsDir)
+                .Replace("%LUA%", luaDir)
                 .Replace("%~dp0", zapretRoot + Path.DirectorySeparatorChar)
                 .Replace("%GameFilterTCP%", gf.Item1)
                 .Replace("%GameFilterUDP%", gf.Item2)
                 .Replace("%GameFilter%", gf.Item1)
+                .Replace("%YoutubeWSOptions%", yws.Item1)
+                .Replace("%YoutubeWSProfile%", yws.Item2)
                 .Replace("^^", "^");
 
             List<string> args = new List<string>();
+            if (isV2) args.Add("--chdir");
             StringBuilder cur = new StringBuilder();
             bool inQuotes = false;
             foreach (char ch in winwsLine)
@@ -432,7 +504,8 @@ namespace ZapretMenu
 
         public static bool IsWinwsRunning()
         {
-            return Process.GetProcessesByName("winws").Length > 0;
+            return Process.GetProcessesByName("winws").Length > 0
+                || Process.GetProcessesByName("winws2").Length > 0;
         }
 
         public static string GetActiveProfileName()
@@ -490,9 +563,12 @@ namespace ZapretMenu
             int code;
             if (ServiceExists())
                 RunSilent("net.exe", "stop " + ServiceName, 12000, out code);
-            foreach (Process p in Process.GetProcessesByName("winws"))
+            foreach (string procName in new[] { "winws", "winws2" })
             {
-                try { p.Kill(); p.WaitForExit(2000); } catch { }
+                foreach (Process p in Process.GetProcessesByName(procName))
+                {
+                    try { p.Kill(); p.WaitForExit(2000); } catch { }
+                }
             }
             Thread.Sleep(350);
         }
@@ -500,10 +576,22 @@ namespace ZapretMenu
         public static Tuple<bool, string> StartServiceWithProfile(string batPath, string zapretRoot)
         {
             if (!IsAdmin()) return Tuple.Create(false, "Требуются права администратора");
-            if (!IsValidZapretDir(zapretRoot)) return Tuple.Create(false, "Не найден bin\\winws.exe");
+            bool dirIsV2;
+            string winwsExe = GetWinwsExe(zapretRoot, out dirIsV2);
+            if (winwsExe == null) return Tuple.Create(false, "Не найден bin\\winws.exe или bin\\winws2.exe");
 
-            string winwsExe = Path.Combine(zapretRoot, "bin", "winws.exe");
-            List<string> args = ParseBatArgs(batPath, zapretRoot);
+            bool batIsV2;
+            List<string> args = ParseBatArgs(batPath, zapretRoot, out batIsV2);
+            if (batIsV2)
+            {
+                string v2Exe = Path.Combine(zapretRoot, "bin", "winws2.exe");
+                if (File.Exists(v2Exe)) winwsExe = v2Exe;
+            }
+            else
+            {
+                string v1Exe = Path.Combine(zapretRoot, "bin", "winws.exe");
+                if (File.Exists(v1Exe)) winwsExe = v1Exe;
+            }
             StringBuilder binPath = new StringBuilder();
             binPath.Append("\\\"").Append(winwsExe).Append("\\\"");
             foreach (string a in args)
@@ -618,16 +706,18 @@ namespace ZapretMenu
             Process proc = null;
             try
             {
-                List<string> args = ParseBatArgs(batPath, zapretRoot);
+                bool batIsV2;
+                List<string> args = ParseBatArgs(batPath, zapretRoot, out batIsV2);
                 StringBuilder argStr = new StringBuilder();
                 foreach (string a in args)
                 {
                     if (a.Contains(" ")) argStr.Append("\"").Append(a).Append("\" ");
                     else argStr.Append(a).Append(" ");
                 }
+                string exeName = batIsV2 ? "winws2.exe" : "winws.exe";
                 proc = Process.Start(new ProcessStartInfo
                 {
-                    FileName = Path.Combine(zapretRoot, "bin", "winws.exe"),
+                    FileName = Path.Combine(zapretRoot, "bin", exeName),
                     Arguments = argStr.ToString().Trim(),
                     WorkingDirectory = Path.Combine(zapretRoot, "bin"),
                     UseShellExecute = false,
@@ -1208,12 +1298,12 @@ namespace ZapretMenu
                 string initial = !string.IsNullOrEmpty(_zapretRoot)
                     ? Path.GetDirectoryName(_zapretRoot)
                     : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "OneDrive", "Desktop");
-                string chosen = ModernFolderPicker.PickFolder(hwnd, "Выбери папку Zapret (где лежат .bat и bin\\winws.exe)", initial);
+                string chosen = ModernFolderPicker.PickFolder(hwnd, "Выбери папку Zapret (где лежат .bat и bin\\winws.exe или winws2.exe)", initial);
                 if (!string.IsNullOrEmpty(chosen))
                 {
                     if (!ZapretCore.IsValidZapretDir(chosen))
                     {
-                        MessageBox.Show("В выбранной папке не найден bin\\winws.exe", "Zapret Menu", MessageBoxButton.OK, MessageBoxImage.Warning);
+                        MessageBox.Show("В выбранной папке не найден bin\\winws.exe или bin\\winws2.exe", "Zapret Menu", MessageBoxButton.OK, MessageBoxImage.Warning);
                         return;
                     }
                     _zapretRoot = chosen;
