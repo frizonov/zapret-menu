@@ -10,7 +10,9 @@
 > **Поддерживает Zapret 2.0 (`winws2.exe`, `lua/`, `YouTube WS`) и Zapret 1.x (`winws.exe`).**
 
 <p align="center">
-  <img src="assets/preview.png" alt="Zapret Menu" width="380" />
+  <img src="assets/preview.png" alt="Zapret Menu — Dark" width="320" />
+  &nbsp;&nbsp;
+  <img src="assets/preview-light.png" alt="Zapret Menu — Light" width="320" />
 </p>
 
 Минималистичный трей-флайаут в стиле **Material You Coral (Тёмная и Светлая темы)** для [zapret-discord-youtube](https://github.com/Flowseal/zapret-discord-youtube) (включая **v2.0.0+**) — без консольных окон, без Python и без сторонних зависимостей, с автоподбором лучшего профиля в один клик.
