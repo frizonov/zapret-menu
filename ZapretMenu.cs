@@ -237,12 +237,39 @@ namespace ZapretMenu
             return null;
         }
 
+        public static readonly string ThemeFile = Path.Combine(AppDataDir, "theme.txt");
+
         public static void SaveZapretRoot(string dir)
         {
             try
             {
                 Directory.CreateDirectory(AppDataDir);
                 File.WriteAllText(ConfigFile, dir, Encoding.UTF8);
+            }
+            catch { }
+        }
+
+        public static bool LoadDarkTheme()
+        {
+            try
+            {
+                if (File.Exists(ThemeFile))
+                {
+                    string v = File.ReadAllText(ThemeFile, Encoding.UTF8).Trim().ToLowerInvariant();
+                    if (v == "light") return false;
+                    if (v == "dark") return true;
+                }
+            }
+            catch { }
+            return true;
+        }
+
+        public static void SaveDarkTheme(bool isDark)
+        {
+            try
+            {
+                Directory.CreateDirectory(AppDataDir);
+                File.WriteAllText(ThemeFile, isDark ? "dark" : "light", Encoding.UTF8);
             }
             catch { }
         }
@@ -797,6 +824,147 @@ namespace ZapretMenu
         private string _zapretRoot;
         private List<string> _profiles = new List<string>();
         private List<ProfileResult> _items = new List<ProfileResult>();
+        private sealed class ThemePalette
+        {
+            public string Bg;
+            public string WinBorder;
+            public string Hero;
+            public string HeroBorder;
+            public string Card;
+            public string CardBorder;
+            public string CardHover;
+            public string Lit;
+            public string LitBorder;
+            public string LitHover;
+            public string LitText;
+            public string LitBadgeBg;
+            public string LitBadgeFg;
+            public string Tonal;
+            public string TonalHover;
+            public string TonalFg;
+            public string Primary;
+            public string PrimaryHover;
+            public string PrimaryFg;
+            public string DangerBg;
+            public string DangerHover;
+            public string DangerFg;
+            public string IconBtnBg;
+            public string IconBtnHover;
+            public string IconBtnFg;
+            public string TextMain;
+            public string TextMuted;
+            public string TextSub;
+            public string Track;
+            public string ScrollThumb;
+            public string Amber;
+            public string Error;
+            public string InfoBg;
+            public string InfoBorder;
+            public string InfoText;
+            public string InfoBtnBg;
+            public string InfoBtnHover;
+            public string InfoBtnFg;
+            public string LogoBg;
+            public string LogoFg;
+
+            public static ThemePalette CreateDark()
+            {
+                return new ThemePalette
+                {
+                    Bg = "#141218",
+                    WinBorder = "#2D2A33",
+                    Hero = "#211F26",
+                    HeroBorder = "#2D2A33",
+                    Card = "#1D1B20",
+                    CardBorder = "#26232C",
+                    CardHover = "#282430",
+                    Lit = "#172720",
+                    LitBorder = "#264537",
+                    LitHover = "#1E332A",
+                    LitText = "#8CE0B3",
+                    LitBadgeBg = "#264537",
+                    LitBadgeFg = "#A7F3D0",
+                    Tonal = "#332D41",
+                    TonalHover = "#403852",
+                    TonalFg = "#EADDFF",
+                    Primary = "#FFB4AB",
+                    PrimaryHover = "#F2A198",
+                    PrimaryFg = "#690005",
+                    DangerBg = "#3E1A1D",
+                    DangerHover = "#522327",
+                    DangerFg = "#FFB4AB",
+                    IconBtnBg = "#211F26",
+                    IconBtnHover = "#2D2A35",
+                    IconBtnFg = "#CAC4D0",
+                    TextMain = "#F4EFF4",
+                    TextMuted = "#B8B2BE",
+                    TextSub = "#938F99",
+                    Track = "#2B2832",
+                    ScrollThumb = "#3A3642",
+                    Amber = "#F5B400",
+                    Error = "#F28B82",
+                    InfoBg = "#1E2438",
+                    InfoBorder = "#354268",
+                    InfoText = "#C5D5FF",
+                    InfoBtnBg = "#334785",
+                    InfoBtnHover = "#3F58A3",
+                    InfoBtnFg = "#EEF2FF",
+                    LogoBg = "#FFB4AB",
+                    LogoFg = "#690005"
+                };
+            }
+
+            public static ThemePalette CreateLight()
+            {
+                return new ThemePalette
+                {
+                    Bg = "#FBF8F7",
+                    WinBorder = "#E6DEDC",
+                    Hero = "#F2ECEB",
+                    HeroBorder = "#E6DEDC",
+                    Card = "#FFFFFF",
+                    CardBorder = "#ECE4E2",
+                    CardHover = "#F6F0EE",
+                    Lit = "#EBF7F0",
+                    LitBorder = "#C2E7D1",
+                    LitHover = "#DFF2E7",
+                    LitText = "#146C43",
+                    LitBadgeBg = "#D1F0DF",
+                    LitBadgeFg = "#0F5132",
+                    Tonal = "#E7DFF2",
+                    TonalHover = "#DBD0EB",
+                    TonalFg = "#422C6B",
+                    Primary = "#D9385A",
+                    PrimaryHover = "#C02E4C",
+                    PrimaryFg = "#FFFFFF",
+                    DangerBg = "#FDE8E8",
+                    DangerHover = "#FBD5D5",
+                    DangerFg = "#9B1C1C",
+                    IconBtnBg = "#F2ECEB",
+                    IconBtnHover = "#E7DFDD",
+                    IconBtnFg = "#4A4044",
+                    TextMain = "#1F1A1C",
+                    TextMuted = "#6B5C60",
+                    TextSub = "#77686C",
+                    Track = "#E5DDD9",
+                    ScrollThumb = "#D0C6C3",
+                    Amber = "#D97706",
+                    Error = "#B3261E",
+                    InfoBg = "#EEF2FF",
+                    InfoBorder = "#C7D2FE",
+                    InfoText = "#312E81",
+                    InfoBtnBg = "#4338CA",
+                    InfoBtnHover = "#3730A3",
+                    InfoBtnFg = "#FFFFFF",
+                    LogoBg = "#D9385A",
+                    LogoFg = "#FFFFFF"
+                };
+            }
+        }
+
+        private bool _isDark;
+        private ThemePalette _theme;
+
         private CancellationTokenSource _cts;
         private bool _isTesting = false;
         private bool _isBusy = false;
@@ -807,6 +975,14 @@ namespace ZapretMenu
         private DispatcherTimer _timer;
 
         // UI Elements
+        private Border _rootBorder;
+        private Border _logoBox;
+        private Polygon _logoBolt;
+        private TextBlock _titleText;
+        private Button _themeBtn;
+        private Button _refBtn;
+        private Button _closeBtn;
+        private Border _heroBorder;
         private Border _statusDot;
         private TextBlock _statusLabel;
         private TextBlock _activeProfileLabel;
@@ -814,16 +990,23 @@ namespace ZapretMenu
         private Button _folderBtn;
         private Border _updateBanner;
         private TextBlock _updateText;
+        private Button _updateDlBtn;
+        private Button _updateCloseBtn;
         private Button _autoTestBtn;
+        private Border _progressBg;
         private Border _progressFill;
         private Grid _progressTrack;
         private TextBlock _captionLabel;
+        private ScrollViewer _scrollViewer;
         private StackPanel _listPanel;
         private Button _autostartBtn;
+        private Button _exitBtn;
 
         private static SolidColorBrush BrushFromHex(string hex)
         {
-            return new SolidColorBrush((Color)ColorConverter.ConvertFromString(hex));
+            SolidColorBrush b = new SolidColorBrush((Color)ColorConverter.ConvertFromString(hex));
+            b.Freeze();
+            return b;
         }
 
         public FlyoutWindow()
@@ -834,11 +1017,15 @@ namespace ZapretMenu
             ShowInTaskbar = false;
             Topmost = true;
             ResizeMode = ResizeMode.NoResize;
-            Width = 376;
-            Height = 520;
+            Width = 398;
+            Height = 568;
+
+            _isDark = ZapretCore.LoadDarkTheme();
+            _theme = _isDark ? ThemePalette.CreateDark() : ThemePalette.CreateLight();
 
             _zapretRoot = ZapretCore.LoadZapretRoot();
             BuildLayout();
+            ApplyTheme();
             SetupTray();
 
             Deactivated += (s, e) =>
@@ -866,8 +1053,8 @@ namespace ZapretMenu
             using (Graphics g = Graphics.FromImage(bmp))
             {
                 g.SmoothingMode = SmoothingMode.AntiAlias;
-                using (SolidBrush bg = new SolidBrush(System.Drawing.Color.FromArgb(17, 17, 22)))
-                using (System.Drawing.Pen pen = new System.Drawing.Pen(System.Drawing.Color.FromArgb(34, 197, 94), 2f))
+                using (SolidBrush bg = new SolidBrush(System.Drawing.Color.FromArgb(20, 18, 24)))
+                using (System.Drawing.Pen pen = new System.Drawing.Pen(System.Drawing.Color.FromArgb(255, 180, 171), 2f))
                 {
                     g.FillEllipse(bg, 2, 2, 28, 28);
                     g.DrawEllipse(pen, 2, 2, 28, 28);
@@ -877,7 +1064,7 @@ namespace ZapretMenu
                     new PointF(17f, 6f), new PointF(10f, 17f), new PointF(15f, 17f),
                     new PointF(14f, 26f), new PointF(22f, 14f), new PointF(17f, 14f)
                 };
-                using (SolidBrush b = new SolidBrush(System.Drawing.Color.FromArgb(34, 197, 94)))
+                using (SolidBrush b = new SolidBrush(System.Drawing.Color.FromArgb(255, 180, 171)))
                     g.FillPolygon(b, bolt);
                 return System.Drawing.Icon.FromHandle(bmp.GetHicon());
             }
@@ -908,8 +1095,8 @@ namespace ZapretMenu
         private void PositionNearTray()
         {
             Rect wa = SystemParameters.WorkArea;
-            Left = wa.Right - Width - 12;
-            Top = wa.Bottom - Height - 12;
+            Left = wa.Right - Width - 4;
+            Top = wa.Bottom - Height - 4;
         }
 
         private void ShowFlyout()
@@ -932,20 +1119,10 @@ namespace ZapretMenu
             Application.Current.Shutdown();
         }
 
-        private Button MakeFlatButton(string text, string bgHex, string hoverHex, string fgHex, double fontSize, FontWeight weight, Thickness pad, double radius)
+        private void StyleButton(Button btn, string bgHex, string hoverHex, string fgHex, double radius)
         {
-            Button btn = new Button
-            {
-                Content = text,
-                Background = BrushFromHex(bgHex),
-                Foreground = BrushFromHex(fgHex),
-                FontFamily = new FontFamily("Segoe UI"),
-                FontSize = fontSize,
-                FontWeight = weight,
-                Padding = pad,
-                BorderThickness = new Thickness(0),
-                Cursor = Cursors.Hand
-            };
+            btn.Background = BrushFromHex(bgHex);
+            btn.Foreground = BrushFromHex(fgHex);
 
             ControlTemplate tpl = new ControlTemplate(typeof(Button));
             FrameworkElementFactory border = new FrameworkElementFactory(typeof(Border));
@@ -965,170 +1142,353 @@ namespace ZapretMenu
             tpl.Triggers.Add(hover);
 
             btn.Template = tpl;
+        }
+
+        private Button MakePillButton(string text, string bgHex, string hoverHex, string fgHex, double fontSize, FontWeight weight, Thickness pad, double radius)
+        {
+            Button btn = new Button
+            {
+                Content = text,
+                FontFamily = new FontFamily("Segoe UI"),
+                FontSize = fontSize,
+                FontWeight = weight,
+                Padding = pad,
+                BorderThickness = new Thickness(0),
+                Cursor = Cursors.Hand
+            };
+            StyleButton(btn, bgHex, hoverHex, fgHex, radius);
             return btn;
+        }
+
+        private Button MakeCircleIconButton(string glyph, double fontSize, string tooltip)
+        {
+            Button btn = new Button
+            {
+                Content = glyph,
+                Width = 30,
+                Height = 30,
+                FontFamily = new FontFamily("Segoe UI"),
+                FontSize = fontSize,
+                FontWeight = FontWeights.Normal,
+                Padding = new Thickness(0),
+                BorderThickness = new Thickness(0),
+                Cursor = Cursors.Hand,
+                ToolTip = tooltip,
+                VerticalAlignment = VerticalAlignment.Center
+            };
+            StyleButton(btn, _theme.IconBtnBg, _theme.IconBtnHover, _theme.IconBtnFg, 15);
+            return btn;
+        }
+
+        private void ApplySlimScrollBarStyle(ScrollViewer sv)
+        {
+            string xaml = string.Format(
+                "<Style xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' " +
+                "xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml' TargetType='ScrollBar'>" +
+                "<Setter Property='Width' Value='6'/>" +
+                "<Setter Property='MinWidth' Value='6'/>" +
+                "<Setter Property='Background' Value='Transparent'/>" +
+                "<Setter Property='Template'><Setter.Value>" +
+                "<ControlTemplate TargetType='ScrollBar'>" +
+                "<Grid><Track x:Name='PART_Track' IsDirectionReversed='True'>" +
+                "<Track.DecreaseRepeatButton><RepeatButton Command='ScrollBar.PageUpCommand' Opacity='0' Focusable='False'/></Track.DecreaseRepeatButton>" +
+                "<Track.Thumb><Thumb><Thumb.Template><ControlTemplate TargetType='Thumb'>" +
+                "<Border Background='{0}' CornerRadius='3' Margin='1,2,0,2'/>" +
+                "</ControlTemplate></Thumb.Template></Thumb></Track.Thumb>" +
+                "<Track.IncreaseRepeatButton><RepeatButton Command='ScrollBar.PageDownCommand' Opacity='0' Focusable='False'/></Track.IncreaseRepeatButton>" +
+                "</Track></Grid></ControlTemplate></Setter.Value></Setter></Style>",
+                _theme.ScrollThumb);
+            try
+            {
+                Style sbStyle = (Style)System.Windows.Markup.XamlReader.Parse(xaml);
+                sv.Resources[typeof(System.Windows.Controls.Primitives.ScrollBar)] = sbStyle;
+            }
+            catch { }
         }
 
         private void BuildLayout()
         {
-            Border root = new Border
+            Grid shadowWrap = new Grid { Margin = new Thickness(10) };
+
+            _rootBorder = new Border
             {
-                Background = BrushFromHex("#111116"),
-                BorderBrush = BrushFromHex("#262630"),
                 BorderThickness = new Thickness(1),
-                CornerRadius = new CornerRadius(14),
-                Padding = new Thickness(16)
+                CornerRadius = new CornerRadius(24),
+                Padding = new Thickness(16),
+                Effect = new System.Windows.Media.Effects.DropShadowEffect
+                {
+                    Color = Colors.Black,
+                    Opacity = 0.35,
+                    BlurRadius = 18,
+                    ShadowDepth = 4,
+                    Direction = 270
+                }
             };
 
             DockPanel main = new DockPanel { LastChildFill = true };
 
             // 1. Header
-            Grid header = new Grid { Margin = new Thickness(0, 0, 0, 12) };
+            Grid header = new Grid { Margin = new Thickness(0, 0, 0, 14) };
             DockPanel.SetDock(header, Dock.Top);
 
             StackPanel titleLeft = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
-            Canvas logo = new Canvas { Width = 18, Height = 18, Margin = new Thickness(0, 0, 8, 0) };
-            Ellipse ring = new Ellipse { Width = 18, Height = 18, Stroke = BrushFromHex("#22C55E"), StrokeThickness = 1.6, Fill = BrushFromHex("#18221D") };
-            Polygon bolt = new Polygon
+            _logoBox = new Border
             {
-                Fill = BrushFromHex("#22C55E"),
+                Width = 28,
+                Height = 28,
+                CornerRadius = new CornerRadius(9),
+                Margin = new Thickness(0, 0, 9, 0),
+                VerticalAlignment = VerticalAlignment.Center
+            };
+            Canvas boltCanvas = new Canvas { Width = 16, Height = 16, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+            _logoBolt = new Polygon
+            {
                 Points = new PointCollection(new[] {
-                    new System.Windows.Point(10, 3), new System.Windows.Point(5.5, 10), new System.Windows.Point(8.5, 10),
-                    new System.Windows.Point(8, 15), new System.Windows.Point(12.5, 8), new System.Windows.Point(9.5, 8)
+                    new System.Windows.Point(9.2, 1.5), new System.Windows.Point(3.5, 9), new System.Windows.Point(7.6, 9),
+                    new System.Windows.Point(6.8, 14.5), new System.Windows.Point(12.5, 7), new System.Windows.Point(8.4, 7)
                 })
             };
-            logo.Children.Add(ring);
-            logo.Children.Add(bolt);
-            titleLeft.Children.Add(logo);
-            titleLeft.Children.Add(new TextBlock
+            boltCanvas.Children.Add(_logoBolt);
+            _logoBox.Child = boltCanvas;
+            titleLeft.Children.Add(_logoBox);
+
+            _titleText = new TextBlock
             {
                 Text = "Zapret",
-                Foreground = BrushFromHex("#FAFAFA"),
                 FontFamily = new FontFamily("Segoe UI"),
-                FontSize = 14,
-                FontWeight = FontWeights.SemiBold,
+                FontSize = 16,
+                FontWeight = FontWeights.Bold,
                 VerticalAlignment = VerticalAlignment.Center
-            });
+            };
+            titleLeft.Children.Add(_titleText);
 
-            _folderBtn = MakeFlatButton("v—", "#1C1C24", "#282833", "#8E8E99", 11, FontWeights.Medium, new Thickness(8, 3, 8, 3), 6);
-            _folderBtn.Margin = new Thickness(8, 0, 0, 0);
+            _folderBtn = MakePillButton("Папка", _theme.Tonal, _theme.TonalHover, _theme.TonalFg, 10.5, FontWeights.SemiBold, new Thickness(10, 4, 10, 4), 11);
+            _folderBtn.Margin = new Thickness(9, 1, 0, 0);
+            _folderBtn.VerticalAlignment = VerticalAlignment.Center;
             _folderBtn.ToolTip = "Выбрать папку Zapret";
             _folderBtn.Click += (s, e) => OnPickFolder();
             titleLeft.Children.Add(_folderBtn);
             header.Children.Add(titleLeft);
 
-            StackPanel titleRight = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
-            Button refBtn = MakeFlatButton("↻", "#111116", "#20202A", "#8E8E99", 13, FontWeights.Normal, new Thickness(7, 2, 7, 2), 6);
-            refBtn.ToolTip = "Обновить список конфигов";
-            refBtn.Click += (s, e) => { RefreshProfiles(); _captionLabel.Text = string.Format("Конфигов: {0}", _profiles.Count); };
-            Button closeBtn = MakeFlatButton("×", "#111116", "#20202A", "#8E8E99", 15, FontWeights.Normal, new Thickness(8, 0, 8, 2), 6);
-            closeBtn.Click += (s, e) => Hide();
-            titleRight.Children.Add(refBtn);
-            titleRight.Children.Add(closeBtn);
+            StackPanel titleRight = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center };
+            _themeBtn = MakeCircleIconButton(_isDark ? "☀" : "☾", 13, "Переключить тему");
+            _themeBtn.Margin = new Thickness(0, 0, 5, 0);
+            _themeBtn.Click += (s, e) => OnToggleTheme();
+
+            _refBtn = MakeCircleIconButton("↻", 13.5, "Обновить список конфигов");
+            _refBtn.Margin = new Thickness(0, 0, 5, 0);
+            _refBtn.Click += (s, e) => { RefreshProfiles(); _captionLabel.Text = string.Format("Конфигов: {0}", _profiles.Count); };
+
+            _closeBtn = MakeCircleIconButton("×", 16, "Свернуть в трей");
+            _closeBtn.Padding = new Thickness(0, 0, 0, 2);
+            _closeBtn.Click += (s, e) => Hide();
+
+            titleRight.Children.Add(_themeBtn);
+            titleRight.Children.Add(_refBtn);
+            titleRight.Children.Add(_closeBtn);
             header.Children.Add(titleRight);
             main.Children.Add(header);
 
             // 2. Hero Status Card
-            Border hero = new Border
+            _heroBorder = new Border
             {
-                Background = BrushFromHex("#18181F"),
-                BorderBrush = BrushFromHex("#262630"),
                 BorderThickness = new Thickness(1),
-                CornerRadius = new CornerRadius(11),
-                Padding = new Thickness(14, 12, 14, 12),
-                Margin = new Thickness(0, 0, 0, 10)
+                CornerRadius = new CornerRadius(20),
+                Padding = new Thickness(15, 14, 15, 13),
+                Margin = new Thickness(0, 0, 0, 12)
             };
-            DockPanel.SetDock(hero, Dock.Top);
+            DockPanel.SetDock(_heroBorder, Dock.Top);
 
-            Grid heroGrid = new Grid();
-            StackPanel heroLeft = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
-            StackPanel statusRow = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 3) };
-            _statusDot = new Border { Width = 8, Height = 8, CornerRadius = new CornerRadius(4), Background = BrushFromHex("#F59E0B"), Margin = new Thickness(0, 0, 7, 0), VerticalAlignment = VerticalAlignment.Center };
-            _statusLabel = new TextBlock { Text = "Проверка...", Foreground = BrushFromHex("#8E8E99"), FontFamily = new FontFamily("Segoe UI"), FontSize = 11, FontWeight = FontWeights.SemiBold };
+            StackPanel heroStack = new StackPanel();
+
+            Grid heroTop = new Grid { Margin = new Thickness(0, 0, 0, 12) };
+            heroTop.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            heroTop.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+            StackPanel heroLeft = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 10, 0) };
+            _activeProfileLabel = new TextBlock
+            {
+                Text = "—",
+                FontFamily = new FontFamily("Segoe UI"),
+                FontSize = 15,
+                FontWeight = FontWeights.Bold,
+                TextTrimming = TextTrimming.CharacterEllipsis
+            };
+            StackPanel statusRow = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 4, 0, 0) };
+            _statusDot = new Border
+            {
+                Width = 7,
+                Height = 7,
+                CornerRadius = new CornerRadius(3.5),
+                Margin = new Thickness(0, 0, 6, 0),
+                VerticalAlignment = VerticalAlignment.Center
+            };
+            _statusLabel = new TextBlock
+            {
+                Text = "ПРОВЕРКА...",
+                FontFamily = new FontFamily("Segoe UI"),
+                FontSize = 10.5,
+                FontWeight = FontWeights.Bold
+            };
             statusRow.Children.Add(_statusDot);
             statusRow.Children.Add(_statusLabel);
-            _activeProfileLabel = new TextBlock { Text = "—", Foreground = BrushFromHex("#FAFAFA"), FontFamily = new FontFamily("Segoe UI"), FontSize = 14, FontWeight = FontWeights.SemiBold };
-            heroLeft.Children.Add(statusRow);
             heroLeft.Children.Add(_activeProfileLabel);
-            heroGrid.Children.Add(heroLeft);
+            heroLeft.Children.Add(statusRow);
+            Grid.SetColumn(heroLeft, 0);
+            heroTop.Children.Add(heroLeft);
 
-            _toggleBtn = MakeFlatButton("Включить", "#22C55E", "#16A34A", "#090D16", 11.5, FontWeights.SemiBold, new Thickness(14, 7, 14, 7), 8);
-            _toggleBtn.HorizontalAlignment = HorizontalAlignment.Right;
+            _toggleBtn = MakePillButton("Включить", _theme.Tonal, _theme.TonalHover, _theme.TonalFg, 11.5, FontWeights.SemiBold, new Thickness(15, 8, 15, 8), 16);
             _toggleBtn.VerticalAlignment = VerticalAlignment.Center;
             _toggleBtn.Click += (s, e) => OnToggleClick();
-            heroGrid.Children.Add(_toggleBtn);
-            hero.Child = heroGrid;
-            main.Children.Add(hero);
+            Grid.SetColumn(_toggleBtn, 1);
+            heroTop.Children.Add(_toggleBtn);
+            heroStack.Children.Add(heroTop);
+
+            _autoTestBtn = MakePillButton("Подобрать лучший профиль", _theme.Primary, _theme.PrimaryHover, _theme.PrimaryFg, 12.5, FontWeights.Bold, new Thickness(0, 10, 0, 10), 18);
+            _autoTestBtn.Click += (s, e) => OnAutoTestClick();
+            heroStack.Children.Add(_autoTestBtn);
+
+            _progressTrack = new Grid { Height = 4, Margin = new Thickness(2, 10, 2, 0), ClipToBounds = true };
+            _progressBg = new Border { CornerRadius = new CornerRadius(2) };
+            _progressTrack.Children.Add(_progressBg);
+            _progressFill = new Border { CornerRadius = new CornerRadius(2), HorizontalAlignment = HorizontalAlignment.Left, Width = 0 };
+            _progressTrack.Children.Add(_progressFill);
+            heroStack.Children.Add(_progressTrack);
+
+            _heroBorder.Child = heroStack;
+            main.Children.Add(_heroBorder);
 
             // 3. Unobtrusive Update Banner
             _updateBanner = new Border
             {
-                Background = BrushFromHex("#172554"),
-                BorderBrush = BrushFromHex("#1D4ED8"),
                 BorderThickness = new Thickness(1),
-                CornerRadius = new CornerRadius(8),
-                Padding = new Thickness(10, 6, 8, 6),
+                CornerRadius = new CornerRadius(14),
+                Padding = new Thickness(12, 8, 8, 8),
                 Margin = new Thickness(0, 0, 0, 10),
                 Visibility = Visibility.Collapsed
             };
             DockPanel.SetDock(_updateBanner, Dock.Top);
             Grid updGrid = new Grid();
-            _updateText = new TextBlock { Text = "", Foreground = BrushFromHex("#DBEAFE"), FontFamily = new FontFamily("Segoe UI"), FontSize = 11, VerticalAlignment = VerticalAlignment.Center };
+            updGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            updGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            _updateText = new TextBlock
+            {
+                Text = "",
+                FontFamily = new FontFamily("Segoe UI"),
+                FontSize = 11,
+                FontWeight = FontWeights.SemiBold,
+                VerticalAlignment = VerticalAlignment.Center,
+                TextTrimming = TextTrimming.CharacterEllipsis
+            };
+            Grid.SetColumn(_updateText, 0);
             updGrid.Children.Add(_updateText);
+
             StackPanel updBtns = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
-            Button dlBtn = MakeFlatButton("Скачать", "#2563EB", "#1D4ED8", "#FFFFFF", 10.5, FontWeights.SemiBold, new Thickness(9, 3, 9, 3), 5);
-            dlBtn.Click += (s, e) => { if (!string.IsNullOrEmpty(_updateUrl)) Process.Start(new ProcessStartInfo(_updateUrl) { UseShellExecute = true }); };
-            Button xBtn = MakeFlatButton("×", "#172554", "#1E3A8A", "#93C5FD", 12, FontWeights.Normal, new Thickness(6, 0, 6, 1), 5);
-            xBtn.Margin = new Thickness(4, 0, 0, 0);
-            xBtn.Click += (s, e) => _updateBanner.Visibility = Visibility.Collapsed;
-            updBtns.Children.Add(dlBtn);
-            updBtns.Children.Add(xBtn);
+            _updateDlBtn = MakePillButton("Скачать", _theme.InfoBtnBg, _theme.InfoBtnHover, _theme.InfoBtnFg, 10.5, FontWeights.SemiBold, new Thickness(10, 4, 10, 4), 10);
+            _updateDlBtn.Click += (s, e) => { if (!string.IsNullOrEmpty(_updateUrl)) Process.Start(new ProcessStartInfo(_updateUrl) { UseShellExecute = true }); };
+            _updateCloseBtn = MakePillButton("×", _theme.InfoBg, _theme.InfoBorder, _theme.InfoText, 12, FontWeights.Normal, new Thickness(7, 1, 7, 2), 10);
+            _updateCloseBtn.Margin = new Thickness(4, 0, 0, 0);
+            _updateCloseBtn.Click += (s, e) => _updateBanner.Visibility = Visibility.Collapsed;
+            updBtns.Children.Add(_updateDlBtn);
+            updBtns.Children.Add(_updateCloseBtn);
+            Grid.SetColumn(updBtns, 1);
             updGrid.Children.Add(updBtns);
             _updateBanner.Child = updGrid;
             main.Children.Add(_updateBanner);
 
-            // 4. Primary CTA + Progress
-            StackPanel ctaWrap = new StackPanel { Margin = new Thickness(0, 0, 0, 10) };
-            DockPanel.SetDock(ctaWrap, Dock.Top);
-
-            _autoTestBtn = MakeFlatButton("Подобрать лучший профиль", "#22C55E", "#16A34A", "#090D16", 12.5, FontWeights.SemiBold, new Thickness(0, 10, 0, 10), 9);
-            _autoTestBtn.Click += (s, e) => OnAutoTestClick();
-            ctaWrap.Children.Add(_autoTestBtn);
-
-            _progressTrack = new Grid { Height = 3, Margin = new Thickness(0, 8, 0, 4), ClipToBounds = true };
-            _progressTrack.Children.Add(new Border { Background = BrushFromHex("#1E1E28"), CornerRadius = new CornerRadius(1.5) });
-            _progressFill = new Border { Background = BrushFromHex("#22C55E"), CornerRadius = new CornerRadius(1.5), HorizontalAlignment = HorizontalAlignment.Left, Width = 0 };
-            _progressTrack.Children.Add(_progressFill);
-            ctaWrap.Children.Add(_progressTrack);
-
-            _captionLabel = new TextBlock { Text = "Кликни по профилю ниже или запусти автоподбор", Foreground = BrushFromHex("#6B7280"), FontFamily = new FontFamily("Segoe UI"), FontSize = 11 };
-            ctaWrap.Children.Add(_captionLabel);
-            main.Children.Add(ctaWrap);
+            // 4. Caption Label
+            _captionLabel = new TextBlock
+            {
+                Text = "Кликни по профилю ниже или запусти автоподбор",
+                FontFamily = new FontFamily("Segoe UI"),
+                FontSize = 11,
+                Margin = new Thickness(4, 0, 4, 8),
+                TextTrimming = TextTrimming.CharacterEllipsis
+            };
+            DockPanel.SetDock(_captionLabel, Dock.Top);
+            main.Children.Add(_captionLabel);
 
             // 5. Footer
-            Grid footer = new Grid { Margin = new Thickness(0, 8, 0, 0) };
+            Grid footer = new Grid { Margin = new Thickness(0, 10, 0, 0) };
             DockPanel.SetDock(footer, Dock.Bottom);
-            _autostartBtn = MakeFlatButton("Автозапуск: —", "#111116", "#20202A", "#71717A", 10.5, FontWeights.Normal, new Thickness(6, 3, 6, 3), 6);
+            _autostartBtn = MakePillButton("Автозапуск: —", _theme.Card, _theme.CardHover, _theme.TextSub, 10.5, FontWeights.SemiBold, new Thickness(10, 5, 10, 5), 11);
             _autostartBtn.HorizontalAlignment = HorizontalAlignment.Left;
             _autostartBtn.Click += (s, e) => OnToggleAutostart();
             footer.Children.Add(_autostartBtn);
-            Button exitBtn = MakeFlatButton("Выход", "#111116", "#20202A", "#71717A", 11, FontWeights.Normal, new Thickness(8, 3, 8, 3), 6);
-            exitBtn.HorizontalAlignment = HorizontalAlignment.Right;
-            exitBtn.Click += (s, e) => ExitApp();
-            footer.Children.Add(exitBtn);
+
+            _exitBtn = MakePillButton("Выход", _theme.Card, _theme.CardHover, _theme.TextMuted, 10.5, FontWeights.SemiBold, new Thickness(12, 5, 12, 5), 11);
+            _exitBtn.HorizontalAlignment = HorizontalAlignment.Right;
+            _exitBtn.Click += (s, e) => ExitApp();
+            footer.Children.Add(_exitBtn);
             main.Children.Add(footer);
 
             // 6. Scrollable Profile / Results List
-            ScrollViewer sv = new ScrollViewer
+            _scrollViewer = new ScrollViewer
             {
                 VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
-                HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled
+                HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
+                Padding = new Thickness(0, 0, 2, 0)
             };
             _listPanel = new StackPanel();
-            sv.Content = _listPanel;
-            main.Children.Add(sv);
+            _scrollViewer.Content = _listPanel;
+            main.Children.Add(_scrollViewer);
 
-            root.Child = main;
-            Content = root;
+            _rootBorder.Child = main;
+            shadowWrap.Children.Add(_rootBorder);
+            Content = shadowWrap;
+        }
+
+        private void OnToggleTheme()
+        {
+            _isDark = !_isDark;
+            _theme = _isDark ? ThemePalette.CreateDark() : ThemePalette.CreateLight();
+            ZapretCore.SaveDarkTheme(_isDark);
+            ApplyTheme();
+            RefreshStatus();
+            RefreshAutostartUi();
+            RenderList();
+        }
+
+        private void ApplyTheme()
+        {
+            _rootBorder.Background = BrushFromHex(_theme.Bg);
+            _rootBorder.BorderBrush = BrushFromHex(_theme.WinBorder);
+
+            System.Windows.Media.Effects.DropShadowEffect fx = _rootBorder.Effect as System.Windows.Media.Effects.DropShadowEffect;
+            if (fx != null) fx.Opacity = _isDark ? 0.42 : 0.16;
+
+            _logoBox.Background = BrushFromHex(_theme.LogoBg);
+            _logoBolt.Fill = BrushFromHex(_theme.LogoFg);
+            _titleText.Foreground = BrushFromHex(_theme.TextMain);
+
+            _themeBtn.Content = _isDark ? "☀" : "☾";
+            StyleButton(_themeBtn, _theme.IconBtnBg, _theme.IconBtnHover, _theme.IconBtnFg, 15);
+            StyleButton(_refBtn, _theme.IconBtnBg, _theme.IconBtnHover, _theme.IconBtnFg, 15);
+            StyleButton(_closeBtn, _theme.IconBtnBg, _theme.IconBtnHover, _theme.IconBtnFg, 15);
+            StyleButton(_folderBtn, _theme.Tonal, _theme.TonalHover, _theme.TonalFg, 11);
+
+            _heroBorder.Background = BrushFromHex(_theme.Hero);
+            _heroBorder.BorderBrush = BrushFromHex(_theme.HeroBorder);
+            _activeProfileLabel.Foreground = BrushFromHex(_theme.TextMain);
+
+            if (_isTesting)
+                StyleButton(_autoTestBtn, _theme.DangerBg, _theme.DangerHover, _theme.DangerFg, 18);
+            else
+                StyleButton(_autoTestBtn, _theme.Primary, _theme.PrimaryHover, _theme.PrimaryFg, 18);
+
+            _progressBg.Background = BrushFromHex(_theme.Track);
+            _progressFill.Background = BrushFromHex(_theme.Primary);
+
+            _updateBanner.Background = BrushFromHex(_theme.InfoBg);
+            _updateBanner.BorderBrush = BrushFromHex(_theme.InfoBorder);
+            _updateText.Foreground = BrushFromHex(_theme.InfoText);
+            StyleButton(_updateDlBtn, _theme.InfoBtnBg, _theme.InfoBtnHover, _theme.InfoBtnFg, 10);
+            StyleButton(_updateCloseBtn, _theme.InfoBg, _theme.InfoBorder, _theme.InfoText, 10);
+
+            _captionLabel.Foreground = BrushFromHex(_theme.TextSub);
+            StyleButton(_exitBtn, _theme.IconBtnBg, _theme.IconBtnHover, _theme.TextMuted, 11);
+
+            ApplySlimScrollBarStyle(_scrollViewer);
         }
 
         private void RenderList()
@@ -1157,67 +1517,117 @@ namespace ZapretMenu
                 ProfileResult item = ordered[i];
                 bool isBest = item.Tested && i == 0;
                 bool isActive = running && string.Equals(item.Name, active, StringComparison.OrdinalIgnoreCase);
+                bool isLit = isBest || isActive;
+
+                string baseBg = isLit ? _theme.Lit : _theme.Card;
+                string hoverBg = isLit ? _theme.LitHover : _theme.CardHover;
+                string borderCol = isLit ? _theme.LitBorder : _theme.CardBorder;
 
                 Border row = new Border
                 {
-                    Background = BrushFromHex(isBest ? "#132A20" : "#18181F"),
-                    BorderBrush = BrushFromHex(isBest ? "#1F5139" : (isActive ? "#2A3447" : "#22222B")),
+                    Background = BrushFromHex(baseBg),
+                    BorderBrush = BrushFromHex(borderCol),
                     BorderThickness = new Thickness(1),
-                    CornerRadius = new CornerRadius(8),
-                    Padding = new Thickness(11, 8, 11, 8),
-                    Margin = new Thickness(0, 0, 0, 5),
+                    CornerRadius = new CornerRadius(15),
+                    Padding = new Thickness(13, 10, 13, 10),
+                    Margin = new Thickness(0, 0, 0, 6),
                     Cursor = Cursors.Hand
                 };
 
-                string baseBg = isBest ? "#132A20" : "#18181F";
-                row.MouseEnter += (s, e) => row.Background = BrushFromHex("#22222C");
+                row.MouseEnter += (s, e) => row.Background = BrushFromHex(hoverBg);
                 row.MouseLeave += (s, e) => row.Background = BrushFromHex(baseBg);
 
                 string capPath = item.FilePath;
                 row.MouseLeftButtonUp += (s, e) => ApplyProfile(capPath);
 
                 Grid g = new Grid();
+                g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+                g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
                 StackPanel left = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
                 if (isActive)
                 {
                     left.Children.Add(new Border
                     {
-                        Width = 6, Height = 6, CornerRadius = new CornerRadius(3),
-                        Background = BrushFromHex("#22C55E"), Margin = new Thickness(0, 0, 7, 0),
+                        Width = 7,
+                        Height = 7,
+                        CornerRadius = new CornerRadius(3.5),
+                        Background = BrushFromHex(_theme.LitText),
+                        Margin = new Thickness(0, 0, 8, 0),
                         VerticalAlignment = VerticalAlignment.Center
                     });
                 }
                 left.Children.Add(new TextBlock
                 {
                     Text = item.Name,
-                    Foreground = BrushFromHex(isBest ? "#4ADE80" : "#E4E4E7"),
+                    Foreground = BrushFromHex(isLit ? _theme.LitText : _theme.TextMain),
                     FontFamily = new FontFamily("Segoe UI"),
-                    FontSize = 12,
-                    FontWeight = isBest || isActive ? FontWeights.SemiBold : FontWeights.Normal,
-                    VerticalAlignment = VerticalAlignment.Center
+                    FontSize = 12.5,
+                    FontWeight = isLit ? FontWeights.SemiBold : FontWeights.Normal,
+                    VerticalAlignment = VerticalAlignment.Center,
+                    TextTrimming = TextTrimming.CharacterEllipsis
                 });
                 if (isBest)
                 {
                     Border badge = new Border
                     {
-                        Background = BrushFromHex("#166534"),
-                        CornerRadius = new CornerRadius(4),
-                        Padding = new Thickness(5, 1, 5, 1),
-                        Margin = new Thickness(7, 0, 0, 0),
+                        Background = BrushFromHex(_theme.LitBadgeBg),
+                        CornerRadius = new CornerRadius(7),
+                        Padding = new Thickness(6, 2, 6, 2),
+                        Margin = new Thickness(8, 0, 0, 0),
                         VerticalAlignment = VerticalAlignment.Center
                     };
-                    badge.Child = new TextBlock { Text = "BEST", Foreground = BrushFromHex("#86EFAC"), FontSize = 9, FontWeight = FontWeights.Bold };
+                    badge.Child = new TextBlock
+                    {
+                        Text = "BEST",
+                        Foreground = BrushFromHex(_theme.LitBadgeFg),
+                        FontSize = 9,
+                        FontWeight = FontWeights.Bold
+                    };
                     left.Children.Add(badge);
                 }
+                else if (isActive)
+                {
+                    Border badge = new Border
+                    {
+                        Background = BrushFromHex(_theme.LitBadgeBg),
+                        CornerRadius = new CornerRadius(7),
+                        Padding = new Thickness(6, 2, 6, 2),
+                        Margin = new Thickness(8, 0, 0, 0),
+                        VerticalAlignment = VerticalAlignment.Center
+                    };
+                    badge.Child = new TextBlock
+                    {
+                        Text = "АКТИВЕН",
+                        Foreground = BrushFromHex(_theme.LitBadgeFg),
+                        FontSize = 8.5,
+                        FontWeight = FontWeights.Bold
+                    };
+                    left.Children.Add(badge);
+                }
+                Grid.SetColumn(left, 0);
                 g.Children.Add(left);
 
                 if (item.Tested)
                 {
-                    string pctColor = item.Percent >= 80 ? "#4ADE80" : (item.Percent >= 50 ? "#FBBF24" : "#F87171");
+                    string pctColor = item.Percent >= 80 ? _theme.LitText : (item.Percent >= 50 ? _theme.Amber : _theme.Error);
                     string pingTxt = item.AvgMs < 9000 ? string.Format("{0} мс", (int)item.AvgMs) : "—";
-                    StackPanel right = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center };
-                    right.Children.Add(new TextBlock { Text = item.Percent + "%", Foreground = BrushFromHex(pctColor), FontSize = 11.5, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 8, 0) });
-                    right.Children.Add(new TextBlock { Text = pingTxt, Foreground = BrushFromHex("#71717A"), FontSize = 11 });
+                    StackPanel right = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 0, 0) };
+                    right.Children.Add(new TextBlock
+                    {
+                        Text = item.Percent + "%",
+                        Foreground = BrushFromHex(pctColor),
+                        FontSize = 11.5,
+                        FontWeight = FontWeights.Bold,
+                        Margin = new Thickness(0, 0, 7, 0)
+                    });
+                    right.Children.Add(new TextBlock
+                    {
+                        Text = pingTxt,
+                        Foreground = BrushFromHex(_theme.TextSub),
+                        FontSize = 10.5
+                    });
+                    Grid.SetColumn(right, 1);
                     g.Children.Add(right);
                 }
 
@@ -1237,7 +1647,7 @@ namespace ZapretMenu
             }).ToList();
 
             string ver = ZapretCore.GetLocalVersion(_zapretRoot);
-            _folderBtn.Content = !string.IsNullOrEmpty(ver) ? ("Папка: v" + ver) : "Выбрать папку";
+            _folderBtn.Content = !string.IsNullOrEmpty(ver) ? ("v" + ver) : "Папка";
             RenderList();
         }
 
@@ -1249,32 +1659,36 @@ namespace ZapretMenu
 
             if (running)
             {
-                _statusDot.Background = BrushFromHex("#22C55E");
+                _statusDot.Background = BrushFromHex(_theme.LitText);
                 _statusLabel.Text = "ПОДКЛЮЧЁН";
-                _statusLabel.Foreground = BrushFromHex("#22C55E");
+                _statusLabel.Foreground = BrushFromHex(_theme.LitText);
                 _toggleBtn.Content = "Отключить";
-                _toggleBtn.Background = BrushFromHex("#272732");
-                _toggleBtn.Foreground = BrushFromHex("#F87171");
+                StyleButton(_toggleBtn, _theme.DangerBg, _theme.DangerHover, _theme.DangerFg, 16);
             }
             else
             {
-                _statusDot.Background = BrushFromHex("#EF4444");
+                _statusDot.Background = BrushFromHex(_theme.Error);
                 _statusLabel.Text = "ОТКЛЮЧЁН";
-                _statusLabel.Foreground = BrushFromHex("#EF4444");
+                _statusLabel.Foreground = BrushFromHex(_theme.Error);
                 _toggleBtn.Content = "Включить";
-                _toggleBtn.Background = BrushFromHex("#22C55E");
-                _toggleBtn.Foreground = BrushFromHex("#090D16");
+                StyleButton(_toggleBtn, _theme.Tonal, _theme.TonalHover, _theme.TonalFg, 16);
             }
 
-            _activeProfileLabel.Text = active;
-            _tray.Text = string.Format("Zapret: {0} ({1})", running ? "Вкл" : "Выкл", active).Substring(0, Math.Min(63, string.Format("Zapret: {0} ({1})", running ? "Вкл" : "Выкл", active).Length));
+            _activeProfileLabel.Text = running ? active : (active != "—" ? active : "Не запущен");
+            string trayMsg = string.Format("Zapret: {0} ({1})", running ? "Вкл" : "Выкл", active);
+            _tray.Text = trayMsg.Length > 63 ? trayMsg.Substring(0, 63) : trayMsg;
         }
 
         private void RefreshAutostartUi()
         {
             bool on = ZapretCore.IsAutostartEnabled();
-            _autostartBtn.Content = on ? "Автозапуск: Вкл" : "Автозапуск: Выкл";
-            _autostartBtn.Foreground = BrushFromHex(on ? "#22C55E" : "#71717A");
+            _autostartBtn.Content = on ? "● Автозапуск: Вкл" : "Автозапуск: Выкл";
+            StyleButton(
+                _autostartBtn,
+                on ? _theme.Lit : _theme.IconBtnBg,
+                on ? _theme.LitHover : _theme.IconBtnHover,
+                on ? _theme.LitText : _theme.TextSub,
+                11);
         }
 
         private void OnToggleAutostart()
@@ -1410,12 +1824,11 @@ namespace ZapretMenu
             _cts = new CancellationTokenSource();
             CancellationToken ct = _cts.Token;
 
-            _statusDot.Background = BrushFromHex("#F59E0B");
+            _statusDot.Background = BrushFromHex(_theme.Amber);
             _statusLabel.Text = "ТЕСТИРОВАНИЕ";
-            _statusLabel.Foreground = BrushFromHex("#F59E0B");
+            _statusLabel.Foreground = BrushFromHex(_theme.Amber);
             _autoTestBtn.Content = "Остановить тест";
-            _autoTestBtn.Background = BrushFromHex("#DC2626");
-            _autoTestBtn.Foreground = BrushFromHex("#FFFFFF");
+            StyleButton(_autoTestBtn, _theme.DangerBg, _theme.DangerHover, _theme.DangerFg, 18);
             _progressFill.Width = 0;
 
             string root = _zapretRoot;
@@ -1442,7 +1855,7 @@ namespace ZapretMenu
                         Dispatcher.Invoke(() =>
                         {
                             _items = results.ToList();
-                            double trackW = _progressTrack.ActualWidth > 0 ? _progressTrack.ActualWidth : 340;
+                            double trackW = _progressTrack.ActualWidth > 0 ? _progressTrack.ActualWidth : 310;
                             _progressFill.Width = trackW * ((double)idx / snapshot.Count);
                             RenderList();
                         });
@@ -1481,8 +1894,7 @@ namespace ZapretMenu
                 {
                     _isTesting = false;
                     _autoTestBtn.Content = "Подобрать лучший профиль";
-                    _autoTestBtn.Background = BrushFromHex("#22C55E");
-                    _autoTestBtn.Foreground = BrushFromHex("#090D16");
+                    StyleButton(_autoTestBtn, _theme.Primary, _theme.PrimaryHover, _theme.PrimaryFg, 18);
                     RefreshStatus();
                     RenderList();
                 });
