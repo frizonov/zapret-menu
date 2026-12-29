@@ -7,6 +7,7 @@ if not exist "%CSC%" (
     exit /b 1
 )
 "%CSC%" /nologo /target:winexe /optimize+ ^
+  /win32icon:assets\zapret.ico ^
   /r:System.Drawing.dll ^
   /r:System.Windows.Forms.dll ^
   /r:System.Xaml.dll ^
