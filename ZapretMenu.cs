@@ -320,22 +320,50 @@ namespace ZapretMenu
         {
             string localVer = GetLocalVersion(zapretRoot);
             if (string.IsNullOrEmpty(localVer)) return null;
+            ServicePointManager.SecurityProtocol = SecurityProtocolType.Tls12;
+
+            // 1. Primary: raw version.txt
             try
             {
-                ServicePointManager.SecurityProtocol = SecurityProtocolType.Tls12;
                 HttpWebRequest req = (HttpWebRequest)WebRequest.Create(GithubVersionUrl);
-                req.Timeout = 4000;
+                req.Timeout = 8000;
                 req.UserAgent = "ZapretMenu";
                 req.Headers["Cache-Control"] = "no-cache";
                 using (HttpWebResponse resp = (HttpWebResponse)req.GetResponse())
                 using (StreamReader sr = new StreamReader(resp.GetResponseStream(), Encoding.UTF8))
                 {
                     string remoteVer = sr.ReadToEnd().Trim();
-                    if (!string.IsNullOrEmpty(remoteVer) && CompareVersions(remoteVer, localVer) > 0)
-                        return Tuple.Create(localVer, remoteVer);
+                    if (!string.IsNullOrEmpty(remoteVer))
+                    {
+                        return CompareVersions(remoteVer, localVer) > 0
+                            ? Tuple.Create(localVer, remoteVer)
+                            : null;
+                    }
                 }
             }
             catch { }
+
+            // 2. Fallback: GitHub Releases API
+            try
+            {
+                HttpWebRequest req = (HttpWebRequest)WebRequest.Create("https://api.github.com/repos/Flowseal/zapret-discord-youtube/releases/latest");
+                req.Timeout = 8000;
+                req.UserAgent = "ZapretMenu";
+                using (HttpWebResponse resp = (HttpWebResponse)req.GetResponse())
+                using (StreamReader sr = new StreamReader(resp.GetResponseStream(), Encoding.UTF8))
+                {
+                    string json = sr.ReadToEnd();
+                    Match m = Regex.Match(json, "\"tag_name\"\\s*:\\s*\"v?([0-9]+(?:\\.[0-9]+)+)\"");
+                    if (m.Success)
+                    {
+                        string remoteVer = m.Groups[1].Value;
+                        if (CompareVersions(remoteVer, localVer) > 0)
+                            return Tuple.Create(localVer, remoteVer);
+                    }
+                }
+            }
+            catch { }
+
             return null;
         }
 
@@ -1277,7 +1305,7 @@ namespace ZapretMenu
 
             _refBtn = MakeCircleIconButton("↻", 13.5, "Обновить список конфигов");
             _refBtn.Margin = new Thickness(0, 0, 5, 0);
-            _refBtn.Click += (s, e) => { RefreshProfiles(); _captionLabel.Text = string.Format("Конфигов: {0}", _profiles.Count); };
+            _refBtn.Click += (s, e) => { RefreshProfiles(); CheckUpdatesAsync(); _captionLabel.Text = string.Format("Конфигов: {0}", _profiles.Count); };
 
             _closeBtn = MakeCircleIconButton("×", 16, "Свернуть в трей");
             _closeBtn.Padding = new Thickness(0, 0, 0, 2);
