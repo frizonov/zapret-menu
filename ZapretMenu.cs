@@ -1029,6 +1029,12 @@ namespace ZapretMenu
         private StackPanel _listPanel;
         private Button _autostartBtn;
         private Button _exitBtn;
+        private Canvas _snowCanvas;
+        private DispatcherTimer _snowTimer;
+        private readonly List<Tuple<Ellipse, double, double, double, double>> _snowFlakes = new List<Tuple<Ellipse, double, double, double, double>>();
+        private readonly List<double> _snowX = new List<double>();
+        private readonly List<double> _snowY = new List<double>();
+        private double _snowTick = 0;
 
         private static SolidColorBrush BrushFromHex(string hex)
         {
@@ -1461,7 +1467,63 @@ namespace ZapretMenu
             _scrollViewer.Content = _listPanel;
             main.Children.Add(_scrollViewer);
 
-            _rootBorder.Child = main;
+            Grid rootLayers = new Grid { ClipToBounds = true };
+            rootLayers.Children.Add(main);
+
+            int curMonth = DateTime.Now.Month;
+            if (curMonth == 12 || curMonth == 1)
+            {
+                _snowCanvas = new Canvas { IsHitTestVisible = false, ClipToBounds = true, Margin = new Thickness(-16) };
+                rootLayers.Children.Add(_snowCanvas);
+                Random rng = new Random();
+                for (int i = 0; i < 24; i++)
+                {
+                    double sz = 2.0 + rng.NextDouble() * 3.0;
+                    Ellipse fl = new Ellipse
+                    {
+                        Width = sz,
+                        Height = sz,
+                        Opacity = 0.25 + rng.NextDouble() * 0.45,
+                        Fill = Brushes.White,
+                        IsHitTestVisible = false
+                    };
+                    double sx = rng.NextDouble() * 376.0;
+                    double sy = rng.NextDouble() * 546.0;
+                    double vy = 0.45 + rng.NextDouble() * 0.75;
+                    double amp = 0.25 + rng.NextDouble() * 0.45;
+                    double ph = rng.NextDouble() * Math.PI * 2.0;
+                    Canvas.SetLeft(fl, sx);
+                    Canvas.SetTop(fl, sy);
+                    _snowCanvas.Children.Add(fl);
+                    _snowFlakes.Add(Tuple.Create(fl, vy, amp, ph, sz));
+                    _snowX.Add(sx);
+                    _snowY.Add(sy);
+                }
+                _snowTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(45) };
+                _snowTimer.Tick += (s, e) =>
+                {
+                    if (!IsVisible) return;
+                    _snowTick += 0.045;
+                    double cw = _snowCanvas.ActualWidth > 10 ? _snowCanvas.ActualWidth : 376.0;
+                    double ch = _snowCanvas.ActualHeight > 10 ? _snowCanvas.ActualHeight : 546.0;
+                    for (int i = 0; i < _snowFlakes.Count; i++)
+                    {
+                        Tuple<Ellipse, double, double, double, double> f = _snowFlakes[i];
+                        double nx = _snowX[i] + Math.Sin(_snowTick * 1.4 + f.Item4) * f.Item3;
+                        double ny = _snowY[i] + f.Item2;
+                        if (ny > ch + 4) { ny = -4; nx = (i * 53.0 + _snowTick * 37.0) % cw; }
+                        if (nx > cw + 4) nx = -4;
+                        if (nx < -4) nx = cw + 4;
+                        _snowX[i] = nx;
+                        _snowY[i] = ny;
+                        Canvas.SetLeft(f.Item1, nx);
+                        Canvas.SetTop(f.Item1, ny);
+                    }
+                };
+                _snowTimer.Start();
+            }
+
+            _rootBorder.Child = rootLayers;
             shadowWrap.Children.Add(_rootBorder);
             Content = shadowWrap;
         }
@@ -1515,6 +1577,13 @@ namespace ZapretMenu
 
             _captionLabel.Foreground = BrushFromHex(_theme.TextSub);
             StyleButton(_exitBtn, _theme.IconBtnBg, _theme.IconBtnHover, _theme.TextMuted, 11);
+
+            if (_snowCanvas != null)
+            {
+                SolidColorBrush snowBrush = BrushFromHex(_isDark ? "#FFFFFF" : "#AAB9D2");
+                foreach (Tuple<Ellipse, double, double, double, double> f in _snowFlakes)
+                    f.Item1.Fill = snowBrush;
+            }
 
             ApplySlimScrollBarStyle(_scrollViewer);
         }
